@@ -700,6 +700,9 @@ async function renderShortcuts() {
         a.key.localeCompare(b.key)
     );
 
+    const count = currentShortcuts.length;
+    document.getElementById("resultCount").textContent =
+        count === 1 ? "1 shortcut" : `${count} shortcuts`;
     body.innerHTML = "";
 
     if (currentShortcuts.length === 0) {
@@ -726,6 +729,7 @@ async function renderShortcuts() {
 
         const profileCell = document.createElement("td");
         profileCell.textContent = profile?.name ?? "Unknown profile";
+        profileCell.title = profileCell.textContent;
 
         const keyCell = document.createElement("td");
         keyCell.innerHTML =

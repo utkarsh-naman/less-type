@@ -1,5 +1,5 @@
 body {
-    width: 360px;
+    width: 380px;
     min-height: 420px;
 }
 
@@ -127,6 +127,9 @@ body {
 }
 
 .shortcut-list {
+    max-height: 224px;
+    overflow-y: auto;
+    scrollbar-width: thin;
     margin-top: var(--lt-space-4);
 }
 
@@ -175,7 +178,8 @@ body {
     justify-content: space-between;
 
     color: var(--lt-text-muted);
-    background: var(--lt-black);
+    background: var(--lt-secondary);
+    border-top: 1px solid var(--lt-border);
 
     font-size: var(--lt-font-size-xs);
 }
@@ -206,21 +210,25 @@ body {
 }
 
 .shortcut-item code {
+    max-width: 42%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     flex-shrink: 0;
     padding: 3px 6px;
     color: var(--lt-cream);
-    background: rgba(252, 241, 208, 0.08);
+    background: var(--lt-selected);
     border-radius: var(--lt-radius-sm);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--lt-font-size-xs);
+    font-size: var(--lt-font-size-sm);
 }
 
 .shortcut-item > span {
     overflow: hidden;
-    color: var(--lt-text-muted);
+    color: var(--lt-text);
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: var(--lt-font-size-xs);
+    font-size: var(--lt-font-size-sm);
 }
 
 .shortcut-item.disabled {
@@ -250,13 +258,8 @@ body {
     border-radius: var(--lt-radius-md);
     box-shadow: var(--lt-shadow-md);
     overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    
 }
-.profile-dropdown::-webkit-scrollbar {
-    display: none;
-}
+
 
 .profile-dropdown.hidden {
     display: none;
@@ -284,7 +287,8 @@ body {
 }
 
 .profile-option.selected {
-    color: var(--lt-white);
+    color: var(--lt-accent);
+    background: var(--lt-selected);
 }
 
 .profile-dropdown-empty {
@@ -298,4 +302,14 @@ body {
     color: var(--lt-text-muted);
     font-size: var(--lt-font-size-xs);
     text-align: center;
+}
+
+.profile-selector > span:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.profile-option {
+    overflow-wrap: anywhere;
 }

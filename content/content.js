@@ -301,15 +301,14 @@
             return target;
         }
 
-        if (target.isContentEditable) {
-            return target;
+        while (target.isContentEditable && target.parentElement?.isContentEditable) {
+            target = target.parentElement;
         }
+        return target.isContentEditable ? target : null;
+    }
 
-        return (
-            target.closest?.(
-                '[contenteditable="true"]'
-            ) || null
-        );
+    function editorSelection(target) {
+        return target.getRootNode().getSelection?.() ?? window.getSelection();
     }
 
     // ------------------------------------------------------------
@@ -321,11 +320,17 @@
             const start = target.selectionStart;
             const end = target.selectionEnd;
 
-            if (
-                start === null ||
-                end === null
-            ) {
-                return null;
+            // Some input types expose a value but no selection API.
+            // Only consider a suffix of the value the browser retained.
+            if (start === null || end === null) {
+                if (!isEditable(target) || !target.value) return null;
+                return {
+                    start: target.value.length,
+                    end: target.value.length,
+                    textBeforeCaret: target.value,
+                    range: null,
+                    valueOnly: true,
+                };
             }
 
             return {
@@ -344,8 +349,7 @@
             return null;
         }
 
-        const selection =
-            window.getSelection();
+        const selection = editorSelection(target);
 
         if (
             !selection ||
@@ -378,8 +382,7 @@
             range.startOffset
         );
 
-        const text =
-            beforeRange.toString();
+        const text = beforeRange.toString().replace(/\u00a0/g, " ");
 
         return {
             start: text.length,
@@ -729,75 +732,70 @@
         const end =
             selection.start;
 
-        log(
-            "REPLACING",
-            {
-                shortcut:
-                    candidate.shortcut,
-                start,
-                end,
-                replacement:
-                    replacementText,
+        ignoreNextInput = true;
+        try {
+            if (selection.valueOnly) {
+                if (target.value !== selection.textBeforeCaret) return false;
+                const value = target.value.slice(0, start) + replacementText;
+                // Invalid numeric strings are silently converted to an empty value.
+                // Check on a detached control before changing the user's field.
+                if (target.type === "number") {
+                    const probe = document.createElement("input");
+                    probe.type = "number";
+                    probe.value = value;
+                    if (!value || probe.value !== value) return false;
+                }
+
+                // Bypass instance setters installed by controlled form libraries
+                // so their input listeners can detect the change.
+                const setter = Object.getOwnPropertyDescriptor(
+                    HTMLInputElement.prototype, "value"
+                ).set;
+                setter.call(target, value);
+            } else if (isTextControl(target)) {
+                target.setSelectionRange(start, end);
+                if (document.execCommand("insertText", false, replacementText)) {
+                    return true;
+                }
+                target.setRangeText(replacementText, start, end, "end");
+            } else {
+                // Map the suffix back across inline formatting boundaries.
+                const range = selection.range.cloneRange();
+                const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+                let remaining = end - start;
+                let node = range.startContainer;
+                if (node.nodeType === Node.TEXT_NODE) {
+                    remaining -= range.startOffset;
+                } else if (range.startOffset) {
+                    node = node.childNodes[range.startOffset - 1];
+                    while (node.lastChild) node = node.lastChild;
+                    if (node.nodeType === Node.TEXT_NODE) remaining -= node.length;
+                }
+                walker.currentNode = node;
+                while (remaining > 0) {
+                    node = walker.previousNode();
+                    if (!node) return false;
+                    remaining -= node.length;
+                }
+                range.setStart(node, -remaining);
+                if (range.toString().replace(/\u00a0/g, " ") !== selection.textBeforeCaret.slice(start)) return false;
+                const sel = editorSelection(target);
+                sel.removeAllRanges();
+                sel.addRange(range);
+                if (document.execCommand("insertText", false, replacementText)) {
+                    return true;
+                }
+                range.deleteContents();
+                range.insertNode(document.createTextNode(replacementText));
+                range.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(range);
             }
-        );
-
-        if (isTextControl(target)) {
-            target.focus();
-
-            target.setSelectionRange(
-                start,
-                end
-            );
-
-            target.setRangeText(
-                replacementText,
-                start,
-                end,
-                "end"
-            );
-
-            dispatchInput(
-                target,
-                replacementText
-            );
-
+            dispatchInput(target, replacementText);
             return true;
+        } finally {
+            ignoreNextInput = false;
         }
-
-        if (
-            target.isContentEditable &&
-            selection.range
-        ) {
-            const range =
-                selection.range.cloneRange();
-
-            range.deleteContents();
-
-            const node =
-                document.createTextNode(
-                    replacementText
-                );
-
-            range.insertNode(node);
-
-            range.setStartAfter(node);
-            range.collapse(true);
-
-            const sel =
-                window.getSelection();
-
-            sel.removeAllRanges();
-            sel.addRange(range);
-
-            dispatchInput(
-                target,
-                replacementText
-            );
-
-            return true;
-        }
-
-        return false;
     }
 
     function dispatchInput(
@@ -812,6 +810,7 @@
                     "input",
                     {
                         bubbles: true,
+                        composed: true,
                         inputType:
                             "insertText",
                         data,
@@ -824,6 +823,7 @@
                     "input",
                     {
                         bubbles: true,
+                        composed: true,
                     }
                 )
             );
@@ -863,6 +863,8 @@
             getSettings(
                 currentState
             );
+
+        if (compositionActive || !target.matches(":focus")) return;
 
         if (!settings.globalEnabled) {
             log(
@@ -934,18 +936,7 @@
             pendingAmbiguousShortcut =
                 null;
 
-            // Remove any stale context menu.
-            try {
-                await sendRuntimeMessage({
-                    type:
-                        "LESSTYPE_CLEAR_CONTEXT_MENU",
-                });
-            } catch (err) {
-                warn(
-                    "Could not clear context menu",
-                    err
-                );
-            }
+            void clearContextMenu();
 
             replaceCandidate(
                 target,
@@ -1141,7 +1132,9 @@
         const currentSelection =
             readSelection(target);
 
-        if (!currentSelection) {
+        if (!currentSelection || currentSelection.start !== pending.selection.start ||
+            currentSelection.end !== currentSelection.start ||
+            currentSelection.textBeforeCaret !== pending.selection.textBeforeCaret) {
             pendingAmbiguousShortcut =
                 null;
 
@@ -1151,7 +1144,7 @@
         replaceCandidate(
             target,
             pending.candidate,
-            pending.selection,
+            currentSelection,
             selectedMatch.shortcut
                 .replacement
         );
@@ -1185,13 +1178,12 @@
             ignoreNextInput ||
             compositionActive
         ) {
-            ignoreNextInput = false;
             return;
         }
 
         const target =
             getEditableTarget(
-                event.target
+                event.composedPath()[0]
             );
 
         if (!target) {
@@ -1213,7 +1205,7 @@
 
         const target =
             getEditableTarget(
-                event.target
+                event.composedPath()[0]
             );
 
         if (!target) {
@@ -1249,154 +1241,41 @@
             return;
         }
 
-        if (
-            isTextControl(target) &&
-            state
-        ) {
-            const start =
-                target.selectionStart;
+        if (!state || !isExtensionContextValid() || !isEditable(target) ||
+            !currentSettings.globalEnabled || !currentSettings.requireDelimiter ||
+            (!currentSettings.incognitoEnabled && isIncognitoLikePage())) return;
 
-            const end =
-                target.selectionEnd;
+        const selection = readSelection(target);
+        if (!selection || selection.start !== selection.end) return;
+        const candidate = findCandidate(selection.textBeforeCaret,
+            currentSettings.trigger || DEFAULT_TRIGGER, currentSettings, event.key);
+        if (!candidate) return;
+        const decision = resolveShortcut(state, candidate.shortcut);
+        if (decision.action === "none") return;
 
-            if (
-                start !== null &&
-                end !== null &&
-                start === end
-            ) {
-                const settings =
-                    getSettings(
-                        state
-                    );
-
-                if (
-                    settings.globalEnabled &&
-                    !(
-                        settings
-                            .incognitoEnabled ===
-                            false &&
-                        isIncognitoLikePage()
-                    )
-                ) {
-                    const trigger =
-                        String(
-                            settings.trigger ||
-                                DEFAULT_TRIGGER
-                        );
-
-                    const textBefore =
-                        target.value.slice(
-                            0,
-                            start
-                        );
-
-                    const candidate =
-                        findCandidate(
-                            textBefore,
-                            trigger,
-                            settings,
-                            event.key
-                        );
-
-                    if (candidate) {
-                        const decision =
-                            resolveShortcut(
-                                state,
-                                candidate.shortcut
-                            );
-
-                        if (
-                            decision.action ===
-                            "replace"
-                        ) {
-                            event.preventDefault();
-                            event.stopPropagation();
-
-                            pendingAmbiguousShortcut =
-                                null;
-
-                            replaceCandidate(
-                                target,
-                                candidate,
-                                {
-                                    start,
-                                    end,
-                                    textBeforeCaret:
-                                        textBefore,
-                                    range: null,
-                                },
-                                decision.match
-                                    .shortcut
-                                    .replacement
-                            );
-
-                            void clearContextMenu();
-
-                            return;
-                        }
-
-                        if (
-                            decision.action ===
-                            "context"
-                        ) {
-                            // Don't allow the delimiter to
-                            // destroy the shortcut while the
-                            // user chooses a profile.
-                            event.preventDefault();
-                            event.stopPropagation();
-
-                            pendingAmbiguousShortcut =
-                                {
-                                    target,
-                                    candidate,
-                                    selection: {
-                                        start,
-                                        end,
-                                        textBeforeCaret:
-                                            textBefore,
-                                        range: null,
-                                    },
-                                    shortcutKey:
-                                        candidate.shortcut,
-                                    matches:
-                                        decision.matches,
-                                };
-
-                            void showContextMenu(
-                                candidate.shortcut,
-                                decision.matches
-                            );
-
-                            return;
-                        }
-                    }
-                }
-            }
+        if (decision.action === "replace" &&
+            !replaceCandidate(target, candidate, selection, decision.match.shortcut.replacement)) {
+            return;
         }
 
-        // Normal fallback.
-        window.setTimeout(
-            () => {
-                void checkForExpansion(
-                    target,
-                    event.key
-                );
-            },
-            0
-        );
+        event.preventDefault();
+        event.stopPropagation();
+        pendingAmbiguousShortcut = null;
+        if (decision.action === "replace") {
+            void clearContextMenu();
+        } else {
+            pendingAmbiguousShortcut = {
+                target, candidate, selection: cloneSelection(selection),
+                shortcutKey: candidate.shortcut, matches: decision.matches,
+            };
+            void showContextMenu(candidate.shortcut, decision.matches);
+        }
     }
 
     function scheduleExpansionCheck(
         target
     ) {
-        window.setTimeout(
-            () => {
-                void checkForExpansion(
-                    target
-                );
-            },
-            0
-        );
+        void checkForExpansion(target);
     }
 
     // ------------------------------------------------------------

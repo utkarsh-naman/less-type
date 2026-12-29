@@ -48,10 +48,11 @@ h1 {
 }
 
 .settings-section {
-    padding: 0 0 var(--lt-space-6);
-    margin-bottom: var(--lt-space-6);
-
-    border-bottom: 1px solid var(--lt-border);
+    padding: 24px;
+    background: var(--lt-surface);
+    border: 1px solid var(--lt-border);
+    border-radius: var(--lt-radius-lg);
+    margin-bottom: 16px;
 }
 
 .settings-section h2 {
@@ -77,9 +78,15 @@ h1 {
 
 .setting-row p {
     margin: 4px 0 0;
-
+    line-height: 1.5;
     color: var(--lt-text-muted);
     font-size: var(--lt-font-size-sm);
+}
+
+.setting-row + .setting-row {
+    margin-top: 16px;
+    border-top: 1px solid var(--lt-border);
+    padding-top: 16px;
 }
 
 .setting-input {
@@ -228,7 +235,7 @@ h1 {
     position: absolute;
     inset: 0;
 
-    background: var(--lt-tertiary);
+    background: var(--lt-track);
 
     border-radius: 999px;
 
@@ -685,9 +692,9 @@ body.is-file-dragging .drop-zone {
     padding: 0 18px;
 
     color: #000000;
-    background: #FCF1D0;
+    background: var(--lt-accent);
 
-    border: 1px solid #FCF1D0;
+    border: 1px solid var(--lt-accent);
     border-radius: 10px;
 
     font-weight: 600;
@@ -700,8 +707,8 @@ body.is-file-dragging .drop-zone {
 }
 
 .data-modal .modal-footer .primary-button:hover {
-    background: #FCF1D0;
-    border-color: #FCF1D0;
+    background: var(--lt-accent);
+    border-color: var(--lt-accent);
 }
 
 .data-modal .modal-footer .primary-button:active {

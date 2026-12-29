@@ -72,3 +72,25 @@ select:focus-visible {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+
+:root {
+    color-scheme: dark;
+    scrollbar-color: #575b65 transparent;
+}
+
+h1 {
+    letter-spacing: -0.035em;
+}
+
+.switch input:focus-visible + span {
+    outline: 2px solid var(--lt-accent);
+    outline-offset: 3px;
+}
+
+.primary-button {
+    font-weight: 650;
+}
+
+.search-icon {
+    pointer-events: none;
+}

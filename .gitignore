@@ -1,0 +1,9 @@
+# Extension packages and signing keys
+/*.zip
+/*.crx
+/*.pem
+
+# Local OS files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -3,10 +3,12 @@
        LessType Theme
        ======================================== */
 
-    --lt-primary: #6A99FA;
-    --lt-secondary: #1B1925;
-    --lt-tertiary: #FBA14D;
-    --lt-cream: #FBA14D;
+    --lt-primary: #151619;
+    --lt-secondary: #1E2024;
+    --lt-tertiary: #303339;
+    --lt-selected: #392E26;
+    --lt-track: #626773;
+    --lt-cream: #FFAD69;
 
     --lt-black: #000000;
     --lt-white: #FFFFFF;
@@ -20,7 +22,7 @@
     --lt-surface-hover: var(--lt-tertiary);
 
     --lt-text: var(--lt-white);
-    --lt-text-muted: #F1F5FF;
+    --lt-text-muted: #ADB2BE;
     --lt-text-dark: var(--lt-black);
 
     --lt-accent: var(--lt-cream);
@@ -30,7 +32,7 @@
 
     --lt-success: #78C091;
     --lt-warning: #E5B85C;
-    --lt-danger: #D87575;
+    --lt-danger: #FF908B;
 
     /* ========================================
        Typography
@@ -45,11 +47,11 @@
         sans-serif;
 
     --lt-font-size-xs: 11px;
-    --lt-font-size-sm: 12px;
+    --lt-font-size-sm: 13px;
     --lt-font-size-md: 14px;
     --lt-font-size-lg: 16px;
     --lt-font-size-xl: 20px;
-    --lt-font-size-2xl: 24px;
+    --lt-font-size-2xl: 28px;
 
     /* ========================================
        Spacing
